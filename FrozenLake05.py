@@ -1,6 +1,6 @@
 #Below code is copied from https://www.kaggle.com/sarjit07/reinforcement-learning-using-q-table-frozenlake
 
-import gym
+import gymnasium as gym
 import torch
 import time
 import matplotlib.pyplot as plt
@@ -27,7 +27,7 @@ number_of_actions = env.action_space.n
 print( "States = ", number_of_states)
 print( "Actions = ", number_of_actions)
 
-num_episodes = 500
+num_episodes = 700
 steps_total = []
 rewards_total = []
 egreedy_total = []
