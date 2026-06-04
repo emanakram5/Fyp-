@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FrozenLake RL — Recommendation via Trees | FYP</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14;
+    --surface: #0d1421;
+    --card: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --danger: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font-mono: 'Space Mono', monospace;
+    --font-sans: 'Syne', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── HEADER ─────────────────────────────── */
+  header {
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(8,12,20,0.95);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .header-badges { display: flex; gap: 8px; }
+  .badge {
+    padding: 4px 12px; border-radius: 20px; font-size: 11px;
+    font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.5px;
+  }
+  .badge-blue { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+  .badge-purple { background: rgba(124,58,237,0.15); color: #a78bfa; border: 1px solid rgba(124,58,237,0.3); }
+
+  /* ─── LAYOUT ─────────────────────────────── */
+  .app { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 61px); }
+
+  /* ─── SIDEBAR ────────────────────────────── */
+  aside {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 24px 16px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .sidebar-section h3 {
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px; font-family: var(--font-mono);
+  }
+  .control-group { display: flex; flex-direction: column; gap: 8px; }
+  label { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+  select, input[type=range], input[type=number] {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    outline: none;
+    appearance: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  input[type=range] { padding: 4px 0; accent-color: var(--accent); cursor: pointer; }
+  .range-val { font-size: 11px; color: var(--accent); font-family: var(--font-mono); text-align: right; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0;
+  }
+  .toggle-label { font-size: 12px; color: var(--text); font-family: var(--font-mono); }
+  .toggle {
+    position: relative; width: 40px; height: 22px;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider-bg {
+    position: absolute; inset: 0;
+    background: var(--border); border-radius: 11px;
+    cursor: pointer; transition: background 0.3s;
+  }
+  .slider-bg::before {
+    content: ''; position: absolute;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: white; left: 3px; top: 3px;
+    transition: transform 0.3s;
+  }
+  .toggle input:checked + .slider-bg { background: var(--accent); }
+  .toggle input:checked + .slider-bg::before { transform: translateX(18px); }
+
+  .btn {
+    width: 100%; padding: 12px;
+    border: none; border-radius: 8px;
+    font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #0099cc);
+    color: #000;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,212,255,0.4); }
+  .btn-secondary {
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn-secondary:hover { background: rgba(0,212,255,0.08); }
+  .btn-danger {
+    background: transparent; color: var(--danger);
+    border: 1px solid var(--danger);
+  }
+  .btn-compare {
+    background: linear-gradient(135deg, var(--accent2), #9333ea);
+    color: white;
+  }
+  .btn-compare:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,58,237,0.4); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  .progress-bar {
+    width: 100%; height: 4px;
+    background: var(--border); border-radius: 2px; overflow: hidden;
+    margin-top: 8px; display: none;
+  }
+  .progress-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px; transition: width 0.3s;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer {
+    0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; }
+  }
+
+  /* ─── MAIN CONTENT ──────────────────────── */
+  main { padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+
+  /* ─── STATUS BAR ─────────────────────────── */
+  .status-bar {
+    display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .stat-card {
+    flex: 1; min-width: 120px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+  }
+  .stat-card.blue::before { background: var(--accent); }
+  .stat-card.purple::before { background: var(--accent2); }
+  .stat-card.green::before { background: var(--accent3); }
+  .stat-card.amber::before { background: var(--accent4); }
+  .stat-label { font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; font-family: var(--font-mono); }
+  .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
+  .stat-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-top: 2px; }
+
+  /* ─── GRID ROW ───────────────────────────── */
+  .grid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  @media (max-width: 1100px) { .grid-row, .grid-row-3 { grid-template-columns: 1fr; } }
+
+  /* ─── PANEL ──────────────────────────────── */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.3px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-icon { font-size: 16px; }
+  .panel-body { padding: 18px; }
+
+  /* ─── FROZEN LAKE GRID ───────────────────── */
+  #game-grid {
+    display: grid;
+    gap: 3px;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: 2px solid transparent;
+    position: relative;
+    font-size: 10px;
+    font-family: var(--font-mono);
+  }
+  .cell:hover { transform: scale(1.05); z-index: 2; }
+  .cell.frozen { background: linear-gradient(135deg, #1e3a5f, #1a3050); }
+  .cell.start { background: linear-gradient(135deg, #064e3b, #065f46); }
+  .cell.hole { background: linear-gradient(135deg, #1f1f1f, #111); border-color: #374151; }
+  .cell.goal { background: linear-gradient(135deg, #78350f, #92400e); }
+  .cell.selected { border-color: var(--accent); box-shadow: 0 0 12px rgba(0,212,255,0.5); }
+  .cell.path-step {
+    border-color: var(--accent3);
+    box-shadow: 0 0 8px rgba(16,185,129,0.4);
+  }
+  .cell.agent-pos { border-color: var(--accent4); box-shadow: 0 0 14px rgba(245,158,11,0.6); }
+  .cell-icon { font-size: 20px; }
+  .cell-state { font-size: 9px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+  .cell-action { font-size: 14px; position: absolute; top: 2px; right: 4px; }
+
+  /* ─── CHART CANVAS ───────────────────────── */
+  canvas { max-width: 100%; display: block; }
+
+  /* ─── TREE VIZ ───────────────────────────── */
+  #tree-container {
+    width: 100%; min-height: 300px;
+    overflow: auto;
+    background: var(--surface);
+    border-radius: 8px;
+  }
+  #tree-svg { min-width: 600px; }
+
+  /* ─── TABLE ──────────────────────────────── */
+  .data-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+  .data-table th {
+    padding: 8px 12px; text-align: left;
+    color: var(--muted); font-size: 10px; letter-spacing: 1px;
+    text-transform: uppercase; border-bottom: 1px solid var(--border);
+  }
+  .data-table td { padding: 8px 12px; border-bottom: 1px solid rgba(30,45,69,0.5); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(0,212,255,0.04); }
+
+  /* ─── IMPORTANCE BAR ─────────────────────── */
+  .imp-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .imp-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .imp-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 3px; }
+  .imp-val { font-size: 11px; color: var(--accent); font-family: var(--font-mono); min-width: 40px; text-align: right; }
+
+  /* ─── LOG CONSOLE ────────────────────────── */
+  .console {
+    background: #050810;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    height: 120px;
+    overflow-y: auto;
+    color: var(--accent3);
+  }
+  .console .log-line { line-height: 1.6; }
+  .console .log-warn { color: var(--accent4); }
+  .console .log-err { color: var(--danger); }
+
+  /* ─── TABS ───────────────────────────────── */
+  .tabs { display: flex; gap: 2px; background: var(--surface); border-radius: 8px; padding: 3px; }
+  .tab {
+    flex: 1; padding: 8px 12px; border: none; border-radius: 6px;
+    background: transparent; color: var(--muted);
+    font-family: var(--font-mono); font-size: 11px; cursor: pointer;
+    transition: all 0.2s; text-align: center;
+  }
+  .tab.active { background: var(--card); color: var(--accent); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ─── RECOMMENDATION BOX ─────────────────── */
+  .rec-box {
+    background: linear-gradient(135deg, rgba(0,212,255,0.08), rgba(124,58,237,0.08));
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .rec-action { font-size: 48px; margin: 8px 0; }
+  .rec-label { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .rec-confidence { font-size: 13px; color: var(--accent3); font-family: var(--font-mono); margin-top: 6px; }
+
+  /* ─── TOAST ──────────────────────────────── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 20px;
+    font-family: var(--font-mono); font-size: 12px;
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; z-index: 999;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--accent3); color: var(--accent3); }
+  #toast.error { border-color: var(--danger); color: var(--danger); }
+
+  /* ─── LOADING OVERLAY ────────────────────── */
+  #loading-overlay {
+    position: fixed; inset: 0;
+    background: rgba(8,12,20,0.85);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; flex-direction: column; gap: 16px;
+  }
+  #loading-overlay.show { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-family: var(--font-mono); color: var(--accent); font-size: 13px; }
+
+  /* ─── MISC ───────────────────────────────── */
+  .chip {
+    display: inline-block; padding: 2px 8px;
+    border-radius: 4px; font-size: 10px;
+    font-family: var(--font-mono); font-weight: 700;
+  }
+  .chip-green { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .chip-red { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .chip-blue { background: rgba(0,212,255,0.15); color: var(--accent); }
+
+  .divider { height: 1px; background: var(--border); margin: 4px 0; }
+  .text-muted { color: var(--muted); font-size: 12px; }
+  .text-mono { font-family: var(--font-mono); }
+  .flex { display: flex; }
+  .gap-2 { gap: 8px; }
+  .mt-2 { margin-top: 8px; }
+  .mt-3 { margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🧊</div>
+    <h1>Frozen<span>Lake</span> RL</h1>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-blue">Recommendation System</span>
+    <span class="badge badge-purple">Tree-Based RL</span>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <aside>
+    <div class="sidebar-section">
+      <h3>Configuration</h3>
+      <div class="control-group">
+        <label>Environment Size</label>
+        <select id="env-size">
+          <option value="4">4×4 (Small)</option>
+          <option value="8">8×8 (Large)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Algorithm</label>
+        <select id="agent-select">
+          <option value="decision_tree">🌳 Decision Tree RL</option>
+          <option value="qtree">🌲 Q-Tree Agent</option>
+          <option value="qlearning">📊 Q-Learning (Baseline)</option>
+          <option value="mcts">🎲 MCTS Agent</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Slippery Surface</span>
+        <label class="toggle">
+          <input type="checkbox" id="slippery-toggle" checked>
+          <span class="slider-bg"></span>
+        </label>
+      </div>
+      <div class="control-group">
+        <label>Training Episodes: <span class="range-val" id="episodes-val">3000</span></label>
+        <input type="range" id="episodes-range" min="500" max="10000" step="500" value="3000"
+          oninput="document.getElementById('episodes-val').textContent=this.value">
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sidebar-section">
+      <h3>Actions</h3>
+      <button class="btn btn-primary" id="btn-train" onclick="trainAgent()">▶ Train Agent</button>
+      <div class="progress-bar" id="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+      <button class="btn btn-secondary mt-2" id="btn-simulate" onclick="simulateEpisode()" disabled>⚡ Simulate Episode</button>
+      <button class="btn btn-compare mt-2" onclick="compareAll()">⚖ Compare All</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sidebar-section">
+      <h3>Console</h3>
+      <div class="console" id="console">
+        <div class="log-line">// Ready. Configure and train.</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main>
+
+    <!-- Status Cards -->
+    <div class="status-bar">
+      <div class="stat-card blue">
+        <div class="stat-label">Accuracy</div>
+        <div class="stat-value" id="stat-acc">—</div>
+        <div class="stat-sub">evaluation success rate</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Episodes</div>
+        <div class="stat-value" id="stat-ep">—</div>
+        <div class="stat-sub">training episodes</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-label">Algorithm</div>
+        <div class="stat-value" id="stat-algo" style="font-size:14px;margin-top:8px;">—</div>
+        <div class="stat-sub">active agent</div>
+      </div>
+      <div class="stat-card amber">
+        <div class="stat-label">Tree Nodes</div>
+        <div class="stat-value" id="stat-nodes">—</div>
+        <div class="stat-sub">states / splits</div>
+      </div>
+    </div>
+
+    <!-- Grid + Recommendation Row -->
+    <div class="grid-row">
+
+      <!-- Frozen Lake Grid -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="panel-icon">🗺️</span> FrozenLake Environment</div>
+          <div class="flex gap-2">
+            <span class="chip chip-blue" id="grid-size-chip">4×4</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="game-grid"></div>
+          <div class="mt-3" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;font-size:11px;font-family:var(--font-mono);color:var(--muted)">
+            <span>🟢 Start</span><span>🔵 Frozen</span><span>⬛ Hole</span><span>🏆 Goal</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recommendation Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="panel-icon">🎯</span> Live Recommendation</div>
+        </div>
+        <div class="panel-body">
+          <p class="text-muted text-mono" style="margin-bottom:12px;font-size:11px">Click a cell to get action recommendation</p>
+          <div class="rec-box" id="rec-box">
+            <div class="rec-label">Select a state</div>
+            <div class="rec-action">❓</div>
+            <div class="rec-confidence">—</div>
+          </div>
+          <div class="mt-3">
+            <table class="data-table" id="feature-table">
+              <thead><tr><th>Feature</th><th>Value</th></tr></thead>
+              <tbody><tr><td colspan="2" style="color:var(--muted);text-align:center">Train agent first</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid-row">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="panel-icon">📈</span> Training Rewards</div>
+        </div>
+        <div class="panel-body">
+          <canvas id="rewards-chart" height="180"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="panel-icon">✅</span> Success Rate (Rolling 100)</div>
+        </div>
+        <div class="panel-body">
+          <canvas id="success-chart" height="180"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tree + Feature Importance -->
+    <div class="grid-row">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="panel-icon">🌳</span> Decision Tree Structure</div>
+        </div>
+        <div class="panel-body" style="padding:8px">
+          <div id="tree-container">
+            <svg id="tree-svg" height="300" viewBox="0 0 700 300">
+              <text x="350" y="150" text-anchor="middle" fill="#64748b" font-family="Space Mono" font-size="13">
+                Train Decision Tree agent to view structure
+              </text>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><span class="panel-icon">📊</span> Feature Importances</div>
+        </div>
+        <div class="panel-body">
+          <div id="feature-importance-list">
+            <p class="text-muted text-mono" style="font-size:11px">Train Decision Tree agent to view importances</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Comparison Table -->
+    <div class="panel" id="compare-panel" style="display:none">
+      <div class="panel-header">
+        <div class="panel-title"><span class="panel-icon">⚖️</span> Algorithm Comparison</div>
+      </div>
+      <div class="panel-body">
+        <table class="data-table" id="compare-table">
+          <thead>
+            <tr>
+              <th>Algorithm</th>
+              <th>Accuracy</th>
+              <th>Successes / 500</th>
+              <th>Type</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody id="compare-tbody"></tbody>
+        </table>
+        <div class="mt-3">
+          <canvas id="compare-chart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Policy Map -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="panel-icon">🗺️</span> Learned Policy Map</div>
+      </div>
+      <div class="panel-body">
+        <div id="policy-grid" style="display:grid;gap:3px;max-width:340px;margin:0 auto"></div>
+        <p class="text-muted text-mono mt-2" style="font-size:11px;text-align:center">Arrows show recommended action per cell</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- LOADING OVERLAY -->
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">Training agent...</div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════
+let state = {
+  trained: false,
+  agent: 'decision_tree',
+  size: 4,
+  slippery: true,
+  policy: [],
+  gridData: [],
+  episodeRewards: [],
+  selectedCell: null,
+  rewardsChart: null,
+  successChart: null,
+  compareChart: null,
+};
+
+const API = 'http://localhost:5000/api';
+const ACTION_SYMBOLS = { 0: '←', 1: '↓', 2: '→', 3: '↑' };
+const ACTION_COLORS  = { 0: '#00d4ff', 1: '#10b981', 2: '#f59e0b', 3: '#a78bfa' };
+
+// ════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadEnv();
+  setupCharts();
+  logMsg('System ready. Configure and press ▶ Train Agent.');
+});
+
+document.getElementById('env-size').addEventListener('change', async () => {
+  state.size = parseInt(document.getElementById('env-size').value);
+  state.trained = false;
+  document.getElementById('btn-simulate').disabled = true;
+  document.getElementById('grid-size-chip').textContent = `${state.size}×${state.size}`;
+  await loadEnv();
+});
+
+document.getElementById('slippery-toggle').addEventListener('change', async () => {
+  state.slippery = document.getElementById('slippery-toggle').checked;
+  await loadEnv();
+});
+
+// ════════════════════════════════════════════════════
+//  ENV LOAD
+// ════════════════════════════════════════════════════
+async function loadEnv() {
+  try {
+    const res = await fetch(`${API}/env/info?size=${state.size}&slippery=${state.slippery}`);
+    const data = await res.json();
+    state.gridData = data.grid;
+    renderGrid(data.grid, []);
+    renderPolicyGrid(data.grid, []);
+  } catch (e) {
+    logMsg('⚠ Cannot connect to backend. Make sure app.py is running on :5000', 'warn');
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  RENDER GRID
+// ════════════════════════════════════════════════════
+function renderGrid(grid, path = [], agentPos = null) {
+  const container = document.getElementById('game-grid');
+  const size = state.size;
+  container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  container.innerHTML = '';
+
+  const pathSet = new Set(path);
+  const typeIcon = { frozen: '🔵', start: '🟢', hole: '⬛', goal: '🏆' };
+
+  grid.forEach(cell => {
+    const div = document.createElement('div');
+    div.className = `cell ${cell.type}`;
+    if (pathSet.has(cell.state)) div.classList.add('path-step');
+    if (cell.state === agentPos) div.classList.add('agent-pos');
+    if (cell.state === state.selectedCell) div.classList.add('selected');
+
+    const action = state.policy[cell.state];
+    const actionHtml = (state.trained && action !== undefined && cell.type !== 'hole' && cell.type !== 'goal')
+      ? `<span class="cell-action" style="color:${ACTION_COLORS[action]}">${ACTION_SYMBOLS[action]}</span>` : '';
+
+    div.innerHTML = `
+      <span class="cell-icon" style="font-size:${size===8?14:20}px">${typeIcon[cell.type] || '🔵'}</span>
+      <span class="cell-state">s${cell.state}</span>
+      ${actionHtml}
+    `;
+    div.addEventListener('click', () => onCellClick(cell.state));
+    container.appendChild(div);
+  });
+}
+
+function renderPolicyGrid(grid, policy) {
+  const container = document.getElementById('policy-grid');
+  const size = state.size;
+  container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  container.innerHTML = '';
+
+  const typeIcon = { frozen: '·', start: 'S', hole: '✕', goal: '★' };
+  grid.forEach(cell => {
+    const div = document.createElement('div');
+    div.style.cssText = `
+      aspect-ratio:1; border-radius:5px; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; font-size:${size===8?10:12}px;
+      font-family:var(--font-mono); position:relative;
+    `;
+    const bg = { frozen: '#1e3a5f', start: '#064e3b', hole: '#1a1a1a', goal: '#78350f' };
+    div.style.background = bg[cell.type] || '#1e3a5f';
+
+    const action = policy[cell.state];
+    if (action !== undefined && cell.type !== 'hole' && cell.type !== 'goal') {
+      div.innerHTML = `<span style="font-size:${size===8?16:22}px;color:${ACTION_COLORS[action]}">${ACTION_SYMBOLS[action]}</span>`;
+    } else {
+      div.innerHTML = `<span style="color:#475569">${typeIcon[cell.type] || '·'}</span>`;
+    }
+    container.appendChild(div);
+  });
+}
+
+// ════════════════════════════════════════════════════
+//  TRAIN
+// ════════════════════════════════════════════════════
+async function trainAgent() {
+  const agentName = document.getElementById('agent-select').value;
+  const episodes = parseInt(document.getElementById('episodes-range').value);
+  state.agent = agentName;
+
+  showLoading(`Training ${agentName}...`);
+  logMsg(`Training ${agentName} for ${episodes} episodes...`);
+
+  const progBar = document.getElementById('progress-bar');
+  const progFill = document.getElementById('progress-fill');
+  progBar.style.display = 'block';
+
+  // Fake progress animation
+  let prog = 0;
+  const progInterval = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 3, 90);
+    progFill.style.width = prog + '%';
+  }, 200);
+
+  try {
+    const res = await fetch(`${API}/train`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent: agentName, size: state.size, slippery: state.slippery, n_episodes: episodes })
+    });
+    const data = await res.json();
+
+    clearInterval(progInterval);
+    progFill.style.width = '100%';
+    setTimeout(() => { progBar.style.display = 'none'; progFill.style.width = '0%'; }, 800);
+
+    state.trained = true;
+    state.policy = data.policy || [];
+
+    // Update stats
+    const evalAcc = data.eval ? data.eval.accuracy : data.stats.recent_success_rate;
+    document.getElementById('stat-acc').textContent = (evalAcc * 100).toFixed(1) + '%';
+    document.getElementById('stat-ep').textContent = data.stats.episodes_trained.toLocaleString();
+    document.getElementById('stat-algo').textContent = {
+      decision_tree: 'DT-RL', qtree: 'Q-Tree', qlearning: 'QL', mcts: 'MCTS'
+    }[agentName] || agentName;
+    document.getElementById('stat-nodes').textContent =
+      data.stats.tree_nodes || data.stats.tree_depth || (agentName === 'decision_tree' ? '8' : '—');
+
+    // Update charts
+    updateRewardsChart(data.episode_rewards || []);
+    updateSuccessChart(data.episode_successes || []);
+
+    // Re-render grid with policy
+    renderGrid(state.gridData, []);
+    renderPolicyGrid(state.gridData, state.policy);
+
+    // Feature importances
+    if (data.feature_importances) renderFeatureImportances(data.feature_importances);
+
+    // Tree
+    if (data.tree_structure) renderDecisionTree(data.tree_structure);
+
+    document.getElementById('btn-simulate').disabled = false;
+    state.trained = true;
+
+    const acc = (evalAcc * 100).toFixed(1);
+    logMsg(`✓ Training complete! Accuracy: ${acc}%`, 'success');
+    showToast(`Training complete — ${acc}% accuracy`, 'success');
+
+  } catch (e) {
+    clearInterval(progInterval);
+    logMsg(`✗ Training failed: ${e.message}`, 'error');
+    showToast('Training failed. Is the backend running?', 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  SIMULATE EPISODE
+// ════════════════════════════════════════════════════
+async function simulateEpisode() {
+  try {
+    const res = await fetch(`${API}/simulate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent: state.agent, size: state.size, slippery: state.slippery })
+    });
+    const data = await res.json();
+    if (data.error) { logMsg(`✗ ${data.error}`, 'error'); return; }
+
+    logMsg(`Episode: ${data.steps} steps, ${data.success ? '✓ SUCCESS' : '✗ FAILED'}`);
+
+    // Animate path
+    let step = 0;
+    const interval = setInterval(() => {
+      if (step >= data.path.length) { clearInterval(interval); return; }
+      renderGrid(state.gridData, data.path.slice(0, step + 1), data.path[step]);
+      step++;
+    }, 250);
+
+    showToast(data.success ? '🏆 Agent reached the goal!' : '⬛ Agent fell in a hole', data.success ? 'success' : 'error');
+  } catch (e) {
+    logMsg(`✗ Simulation error: ${e.message}`, 'error');
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  COMPARE ALL
+// ════════════════════════════════════════════════════
+async function compareAll() {
+  showLoading('Comparing all algorithms...');
+  logMsg('Running comparison across all agents...');
+  try {
+    const episodes = parseInt(document.getElementById('episodes-range').value);
+    const res = await fetch(`${API}/compare`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ size: state.size, slippery: state.slippery, n_episodes: episodes })
+    });
+    const data = await res.json();
+
+    const panel = document.getElementById('compare-panel');
+    panel.style.display = 'block';
+
+    const tbody = document.getElementById('compare-tbody');
+    const descriptions = {
+      qlearning: 'Tabular Q-Learning — classic baseline',
+      qtree: 'Q-Learning with tree-structured state nodes',
+      decision_tree: 'Policy distillation into a Decision Tree (ours)',
+    };
+    const types = { qlearning: 'Baseline', qtree: 'Tree-RL', decision_tree: 'DT-RL (Proposed)' };
+    const chipClass = (acc) => acc >= 0.7 ? 'chip-green' : acc >= 0.4 ? 'chip-blue' : 'chip-red';
+
+    tbody.innerHTML = '';
+    Object.entries(data).forEach(([key, val]) => {
+      const acc = val.eval.accuracy;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><b>${val.name}</b></td>
+        <td><span class="chip ${chipClass(acc)}">${(acc*100).toFixed(1)}%</span></td>
+        <td>${val.eval.successes} / ${val.eval.episodes}</td>
+        <td><span class="chip chip-blue">${types[key]}</span></td>
+        <td style="color:var(--muted)">${descriptions[key] || ''}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Compare chart
+    renderCompareChart(data);
+    logMsg('✓ Comparison complete.');
+    showToast('Comparison complete!', 'success');
+  } catch (e) {
+    logMsg(`✗ Compare failed: ${e.message}`, 'error');
+  } finally {
+    hideLoading();
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  CELL CLICK → RECOMMENDATION
+// ════════════════════════════════════════════════════
+async function onCellClick(cellState) {
+  state.selectedCell = cellState;
+  renderGrid(state.gridData, []);
+
+  if (!state.trained) {
+    document.getElementById('rec-box').innerHTML = `
+      <div class="rec-label">Train an agent first</div>
+      <div class="rec-action">⚠️</div>
+    `;
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API}/recommend`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: cellState, agent: state.agent, size: state.size, slippery: state.slippery })
+    });
+    const data = await res.json();
+    if (data.error) return;
+
+    const cellType = state.gridData.find(c => c.state === cellState)?.type || 'frozen';
+    document.getElementById('rec-box').innerHTML = `
+      <div class="rec-label">State ${data.state} — (${data.row}, ${data.col}) — ${cellType}</div>
+      <div class="rec-action" style="color:${ACTION_COLORS[data.recommended_action]}">${data.action_symbol}</div>
+      <div class="rec-confidence">Confidence: ${(data.confidence * 100).toFixed(1)}%</div>
+    `;
+
+    // Feature table
+    const tbody = document.querySelector('#feature-table tbody');
+    tbody.innerHTML = '';
+    Object.entries(data.features).forEach(([name, val]) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${name}</td><td style="color:var(--accent)">${val}</td>`;
+      tbody.appendChild(tr);
+    });
+
+  } catch (e) {
+    logMsg(`Recommend error: ${e.message}`, 'error');
+  }
+}
+
+// ════════════════════════════════════════════════════
+//  CHARTS
+// ════════════════════════════════════════════════════
+function setupCharts() {
+  const chartDefaults = {
+    backgroundColor: 'transparent',
+    borderColor: 'var(--accent)',
+    tension: 0.4,
+  };
+  state.rewardsChart = createLineChart('rewards-chart', 'Reward per Episode', '#00d4ff');
+  state.successChart = createLineChart('success-chart', 'Success Rate', '#10b981');
+}
+
+function createLineChart(id, label, color) {
+  const canvas = document.getElementById(id);
+  const ctx = canvas.getContext('2d');
+
+  // Simple custom chart renderer
+  return { canvas, ctx, label, color, data: [] };
+}
+
+function updateRewardsChart(rewards) {
+  const chart = state.rewardsChart;
+  chart.data = rewards;
+  drawLineChart(chart.ctx, chart.canvas, rewards, chart.label, chart.color);
+}
+
+function updateSuccessChart(successes) {
+  // Compute rolling average
+  const window = 20;
+  const rolling = successes.map((_, i) => {
+    const slice = successes.slice(Math.max(0, i - window), i + 1);
+    return slice.reduce((a, b) => a + b, 0) / slice.length;
+  });
+  const chart = state.successChart;
+  chart.data = rolling;
+  drawLineChart(chart.ctx, chart.canvas, rolling, chart.label, chart.color);
+}
+
+function drawLineChart(ctx, canvas, data, label, color) {
+  const W = canvas.offsetWidth || 400;
+  const H = canvas.offsetHeight || 180;
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (!data || data.length === 0) return;
+
+  const pad = { top: 20, right: 20, bottom: 30, left: 45 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const minY = Math.min(...data);
+  const maxY = Math.max(...data);
+  const rangeY = maxY - minY || 1;
+
+  const xScale = (i) => pad.left + (i / (data.length - 1)) * plotW;
+  const yScale = (v) => pad.top + plotH - ((v - minY) / rangeY) * plotH;
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(30,45,69,0.8)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (i / 4) * plotH;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y);
+    ctx.stroke();
+    const val = maxY - (i / 4) * rangeY;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '9px Space Mono';
+    ctx.textAlign = 'right';
+    ctx.fillText(val.toFixed(2), pad.left - 5, y + 3);
+  }
+
+  // Fill gradient
+  const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+  grad.addColorStop(0, color + '40');
+  grad.addColorStop(1, color + '05');
+
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = xScale(i), y = yScale(v);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.lineTo(xScale(data.length - 1), pad.top + plotH);
+  ctx.lineTo(pad.left, pad.top + plotH);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    const x = xScale(i), y = yScale(v);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Label
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '10px Space Mono';
+  ctx.textAlign = 'left';
+  ctx.fillText(label, pad.left + 4, pad.top - 6);
+
+  // X axis labels
+  ctx.fillStyle = '#475569';
+  [0, 0.25, 0.5, 0.75, 1].forEach(frac => {
+    const i = Math.floor(frac * (data.length - 1));
+    const x = xScale(i);
+    ctx.textAlign = 'center';
+    ctx.fillText(i, x, pad.top + plotH + 16);
+  });
+}
+
+function renderCompareChart(data) {
+  const canvas = document.getElementById('compare-chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 500;
+  const H = 200;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+
+  const agents = Object.entries(data);
+  const colors = ['#00d4ff', '#10b981', '#7c3aed'];
+  const barW = Math.min(80, (W - 80) / agents.length - 20);
+  const pad = { top: 20, bottom: 50, left: 40, right: 20 };
+  const plotH = H - pad.top - pad.bottom;
+
+  agents.forEach(([key, val], i) => {
+    const acc = val.eval.accuracy;
+    const x = pad.left + i * ((W - pad.left - pad.right) / agents.length) + 20;
+    const barH = acc * plotH;
+    const y = pad.top + plotH - barH;
+
+    // Bar
+    const grad = ctx.createLinearGradient(0, y, 0, y + barH);
+    grad.addColorStop(0, colors[i]);
+    grad.addColorStop(1, colors[i] + '60');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]);
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 11px Space Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText((acc * 100).toFixed(1) + '%', x + barW / 2, y - 6);
+
+    // Name
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px Space Mono';
+    ctx.fillText(val.name.replace(' Agent', '').replace(' (Baseline)', ''), x + barW / 2, H - 10);
+  });
+}
+
+// ════════════════════════════════════════════════════
+//  DECISION TREE VIZ
+// ════════════════════════════════════════════════════
+function renderDecisionTree(root) {
+  const container = document.getElementById('tree-container');
+  const svg = document.getElementById('tree-svg');
+
+  const nodeW = 120, nodeH = 44, hGap = 20, vGap = 60;
+
+  // Compute layout
+  function countLeaves(node) {
+    if (node.is_leaf) return 1;
+    return countLeaves(node.left) + countLeaves(node.right);
+  }
+
+  function layout(node, x, y, width) {
+    node._x = x + width / 2;
+    node._y = y;
+    if (!node.is_leaf) {
+      const leftLeaves = countLeaves(node.left);
+      const rightLeaves = countLeaves(node.right);
+      const total = leftLeaves + rightLeaves;
+      const leftW = (leftLeaves / total) * width;
+      const rightW = (rightLeaves / total) * width;
+      layout(node.left, x, y + vGap + nodeH, leftW);
+      layout(node.right, x + leftW, y + vGap + nodeH, rightW);
+    }
+  }
+
+  const totalLeaves = countLeaves(root);
+  const totalWidth = Math.max(700, totalLeaves * (nodeW + hGap));
+  const maxDepth = getMaxDepth(root);
+  const totalHeight = (maxDepth + 1) * (nodeH + vGap) + 40;
+
+  layout(root, 0, 30, totalWidth);
+  svg.setAttribute('viewBox', `0 0 ${totalWidth} ${totalHeight}`);
+  svg.setAttribute('width', totalWidth);
+  svg.setAttribute('height', totalHeight);
+
+  let edgesHtml = '', nodesHtml = '';
+
+  function traverse(node) {
+    if (!node.is_leaf) {
+      // Draw edges
+      const x1 = node._x, y1 = node._y + nodeH;
+      edgesHtml += `
+        <line x1="${x1}" y1="${y1}" x2="${node.left._x}" y2="${node.left._y}"
+          stroke="#1e2d45" stroke-width="1.5"/>
+        <line x1="${x1}" y1="${y1}" x2="${node.right._x}" y2="${node.right._y}"
+          stroke="#1e2d45" stroke-width="1.5"/>
+        <text x="${(x1+node.left._x)/2-4}" y="${(y1+node.left._y)/2}"
+          fill="#64748b" font-size="9" font-family="Space Mono">T</text>
+        <text x="${(x1+node.right._x)/2+4}" y="${(y1+node.right._y)/2}"
+          fill="#64748b" font-size="9" font-family="Space Mono">F</text>
+      `;
+      traverse(node.left);
+      traverse(node.right);
+    }
+
+    const nx = node._x - nodeW / 2;
+    const ny = node._y;
+    const isLeaf = node.is_leaf;
+    const fillColor = isLeaf
+      ? ['#1a3a5c','#0d3028','#3a1a5c','#3a2a0d'][node.predicted_action] || '#1a3050'
+      : '#0d1421';
+    const borderColor = isLeaf
+      ? ['#00d4ff','#10b981','#a78bfa','#f59e0b'][node.predicted_action] || '#1e2d45'
+      : '#1e2d45';
+
+    const labelText = node.is_leaf
+      ? `→ ${node.predicted_action_label}`
+      : (node.feature || '').replace('_', ' ').slice(0, 15);
+
+    nodesHtml += `
+      <rect x="${nx}" y="${ny}" width="${nodeW}" height="${nodeH}"
+        rx="6" fill="${fillColor}" stroke="${borderColor}" stroke-width="1.5"/>
+      <text x="${node._x}" y="${ny + 15}" text-anchor="middle"
+        fill="${isLeaf ? borderColor : '#94a3b8'}"
+        font-family="Space Mono" font-size="${isLeaf ? 11 : 9}" font-weight="${isLeaf ? 'bold' : 'normal'}">
+        ${labelText}
+      </text>
+      ${!isLeaf ? `<text x="${node._x}" y="${ny + 30}" text-anchor="middle"
+        fill="#475569" font-family="Space Mono" font-size="8">
+        &lt; ${node.threshold}
+      </text>` : `<text x="${node._x}" y="${ny + 32}" text-anchor="middle"
+        fill="#475569" font-family="Space Mono" font-size="8">
+        n=${node.samples}
+      </text>`}
+    `;
+  }
+
+  traverse(root);
+  svg.innerHTML = edgesHtml + nodesHtml;
+}
+
+function getMaxDepth(node) {
+  if (node.is_leaf) return 0;
+  return 1 + Math.max(getMaxDepth(node.left), getMaxDepth(node.right));
+}
+
+// ════════════════════════════════════════════════════
+//  FEATURE IMPORTANCES
+// ════════════════════════════════════════════════════
+function renderFeatureImportances(importances) {
+  const container = document.getElementById('feature-importance-list');
+  const max = importances[0]?.importance || 1;
+  container.innerHTML = importances.map(item => `
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px;font-family:var(--font-mono)">
+        <span style="color:var(--text)">${item.feature}</span>
+        <span style="color:var(--accent)">${(item.importance * 100).toFixed(1)}%</span>
+      </div>
+      <div class="imp-bar"><div class="imp-fill" style="width:${(item.importance/max*100).toFixed(1)}%"></div></div>
+    </div>
+  `).join('');
+}
+
+// ════════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════════
+function logMsg(msg, type = 'info') {
+  const console_ = document.getElementById('console');
+  const div = document.createElement('div');
+  div.className = `log-line${type === 'warn' ? ' log-warn' : type === 'error' ? ' log-err' : ''}`;
+  div.textContent = `> ${msg}`;
+  console_.appendChild(div);
+  console_.scrollTop = console_.scrollHeight;
+}
+
+function showToast(msg, type = 'success') {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = `show ${type}`;
+  setTimeout(() => { toast.className = ''; }, 3000);
+}
+
+function showLoading(text = 'Processing...') {
+  document.getElementById('loading-text').textContent = text;
+  document.getElementById('loading-overlay').classList.add('show');
+}
+
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.remove('show');
+}
+</script>
+</body>
+</html>
